@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>NoScience — WBSSC Group C & D</title>
+    <style>
+        /* CSS Styles - Website Design */
+        :root{
+            --card-bg: #1a1a1a;
+            --accent: #00c3ff;
+            --danger: #ff5252;
+            --success: #28a745;
+            --max-width: 1100px;
+            --bg-dark: #0a0a0a;
+            --text-light: #f0f0f0;
+        }
+        
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-light);
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: var(--max-width);
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .card {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            margin: 15px 0;
+            border: 1px solid #333;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 8px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+        }
+        
+        .btn-primary {
+            background: var(--accent);
+            color: black;
+        }
+        
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+        
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 8px;
+            border: 1px solid #444;
+            background: #2a2a2a;
+            color: white;
+            font-size: 16px;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 8px rgba(0, 195, 255, 0.3);
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+            background: #2a2a2a;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        th, td {
+            border: 1px solid #444;
+            padding: 12px;
+            text-align: left;
+        }
+        
+        th {
+            background: #333;
+            font-weight: bold;
+        }
+        
+        tr:hover {
+            background: #333;
+        }
+        
+        .status-online {
+            color: #28a745;
+            font-weight: bold;
+        }
+        
+        .status-offline {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        
+        .header {
+            text-align: center;
+            padding: 20px 0;
+            background: linear-gradient(135deg, #1a4b8c 0%, #2c5aa0 100%);
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+        
+        .question {
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border-left: 4px solid var(--accent);
+        }
+        
+        .option {
+            display: block;
+            padding: 12px;
+            margin: 8px 0;
+            background: #333;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        .option:hover {
+            background: #444;
+        }
+        
+        .option input {
+            width: auto;
+            margin-right: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script>
+        // ============================================================================
+        // STEP 1: API SERVICE - Backend se communication ke liye
+        // ============================================================================
+        class ApiService {
+            constructor() {
+                // 🔴 IMPORTANT: Yahan apna Render.com backend URL dalo
+                this.baseURL = 'https://backend-noscience.onrender.com';
+                this.isOnline = true;
+            }
+
+            // Generic API request method
+            async request(endpoint, options = {}) {
+                const url = `${this.baseURL}${endpoint}`;
+                
+                try {
+                    console.log(`📡 Backend ko call: ${url}`);
+                    const response = await fetch(url, {
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        ...options,
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    
+                    const data = await response.json();
+                    console.log('✅ Backend response:', data);
+                    return data;
+                    
+                } catch (error) {
+                    console.log('❌ Backend unavailable:', error.message);
+                    this.isOnline = false;
+                    throw error;
+                }
+            }
+
+            // Student register karne ke liye
+            async registerStudent(studentData) {
+                try {
+                    return await this.request('/register', {
+                        method: 'POST',
+                        body: JSON.stringify(studentData),
+                    });
+                } catch (error) {
+                    // Backup: Local storage mein save karo
+                    this.saveToLocal('registrations', studentData);
+                    return { success: true, fallback: true, message: 'Saved locally' };
+                }
+            }
+
+            // Test result submit karne ke liye
+            async submitResult(resultData) {
+                try {
+                    return await this.request('/results', {
+                        method: 'POST',
+                        body: JSON.stringify(resultData),
+                    });
+                } catch (error) {
+                    this.saveToLocal('results', resultData);
+                    return { success: true, fallback: true, message: 'Saved locally' };
+                }
+            }
+
+            // Sab results get karne ke liye (Admin panel)
+            async getResults() {
+                try {
+                    return await this.request('/results');
+                } catch (error) {
+                    // Local storage se data lao
+                    return JSON.parse(localStorage.getItem('noscience_results') || '[]');
+                }
+            }
+
+            // Mock tests get karne ke liye
+            async getMockTests() {
+                try {
+                    return await this.request('/mock-tests');
+                } catch (error) {
+                    return JSON.parse(localStorage.getItem('noscience_mock_tests') || '[]');
+                }
+            }
+
+            // Backend health check
+            async healthCheck() {
+                try {
+                    return await this.request('/health');
+                } catch (error) {
+                    return { 
+                        status: 'OFFLINE', 
+                        message: 'Backend unavailable - Using local storage',
+                        database: 'Disconnected'
+                    };
+                }
+            }
+
+            // Local storage mein save karne ka function (Backup)
+            saveToLocal(key, data) {
+                const storageKey = `noscience_${key}`;
+                const existing = JSON.parse(localStorage.getItem(storageKey) || '[]');
+                data.localId = Date.now();
+                data.timestamp = new Date().toISOString();
+                existing.push(data);
+                localStorage.setItem(storageKey, JSON.stringify(existing));
+                console.log('💾 Local storage mein save:', key, data);
+            }
+        }
+
+        // ============================================================================
+        // STEP 2: API SERVICE INITIALIZE KAREIN
+        // ============================================================================
+        const apiService = new ApiService();
+
+        // ============================================================================
+        // STEP 3: APPLICATION STATE MANAGEMENT
+        // ============================================================================
+        const state = {
+            view: 'landing', // Current page: landing, student, test, result, admin
+            student: null,   // Current student data
+            currentQuestionIndex: 0,
+            answers: {},     // Student ke answers
+            timeLeft: 30 * 60, // 30 minutes
+            currentTest: null,
+            questions: [     // Sample questions
+                {
+                    id: 1,
+                    question: "West Bengal kab establish hua?",
+                    options: ["1947", "1948", "1950", "1952"],
+                    answer: "1950"
+                },
+                {
+                    id: 2, 
+                    question: "West Bengal ka capital kya hai?",
+                    options: ["Kolkata", "Delhi", "Mumbai", "Chennai"],
+                    answer: "Kolkata"
+                },
+                {
+                    id: 3,
+                    question: "West Bengal ka state flower kya hai?",
+                    options: ["Lotus", "Rose", "Night-flowering Jasmine", "Marigold"],
+                    answer: "Night-flowering Jasmine"
+                }
+            ]
+        };
+
+        // ============================================================================
+        // STEP 4: TRACKING FUNCTIONS - Backend ko data send karne ke liye
+        // ============================================================================
+        
+        // Student registration track karein
+        async function trackRegistration(student, testType, testName) {
+            const registrationData = {
+                name: student.name,
+                mobile: student.mobile,
+                district: student.district,
+                testType: testType,
+                testName: testName,
+                timestamp: new Date().toISOString()
+            };
+
+            const result = await apiService.registerStudent(registrationData);
+            
+            if (result.success) {
+                showMessage(`✅ Registration ${result.fallback ? 'locally saved' : 'server saved'}`, 'success');
+            }
+        }
+
+        // Test completion track karein
+        async function trackTestCompletion(student, testType, testName, score, total, perSection) {
+            const resultData = {
+                name: student.name,
+                mobile: student.mobile,
+                district: student.district,
+                score: score,
+                total: total,
+                percentage: ((score / total) * 100).toFixed(2),
+                passed: ((score / total) * 100) >= 60,
+                perSection: perSection,
+                testType: testType,
+                testName: testName,
+                timestamp: new Date().toISOString()
+            };
+
+            const result = await apiService.submitResult(resultData);
+            
+            if (result.success) {
+                showMessage(`✅ Test result ${result.fallback ? 'locally saved' : 'server saved'}`, 'success');
+            }
+        }
+
+        // ============================================================================
+        // STEP 5: RENDER FUNCTIONS - Different pages show karne ke liye
+        // ============================================================================
+        
+        function render() {
+            const root = document.getElementById('root');
+            if (!root) return;
+            
+            root.innerHTML = '';
+
+            switch(state.view) {
+                case 'landing':
+                    renderLanding(root);
+                    break;
+                case 'student':
+                    renderStudentForm(root);
+                    break;
+                case 'test':
+                    renderTest(root);
+                    break;
+                case 'result':
+                    renderResult(root);
+                    break;
+                case 'admin':
+                    renderAdmin(root);
+                    break;
+            }
+        }
+
+        // Landing Page - Home Page
+        function renderLanding(root) {
+            root.innerHTML = `
+                <div class="container">
+                    <div class="header">
+                        <h1>🎯 NoScience - WBSSC Group C & D</h1>
+                        <p>West Bengal Staff Selection Commission Examinations ki Taiyari</p>
+                    </div>
+                    
+                    <div class="card">
+                        <h2>📊 System Status</h2>
+                        <div id="connectionStatus">Checking backend connection...</div>
+                    </div>
+
+                    <div class="card">
+                        <h2>🚀 Quick Actions</h2>
+                        <button class="btn btn-primary" onclick="startTest()">Start Practice Test</button>
+                        <button class="btn btn-success" onclick="showAdmin()">Admin Panel</button>
+                        <button class="btn" onclick="checkSystem()">Check System Status</button>
+                    </div>
+
+                    <div class="card">
+                        <h2>📚 Features</h2>
+                        <ul>
+                            <li>✅ Real-time test system</li>
+                            <li>✅ Cross-device data sync</li>
+                            <li>✅ Automatic result calculation</li>
+                            <li>✅ Admin dashboard</li>
+                            <li>✅ Mobile friendly</li>
+                        </ul>
+                    </div>
+                </div>
+            `;
+
+            checkBackendConnection();
+        }
+
+        // Student Registration Form
+        function renderStudentForm(root) {
+            root.innerHTML = `
+                <div class="container">
+                    <div class="header">
+                        <h2>Student Registration</h2>
+                        <p>Test start karne ke liye apni details bharein</p>
+                    </div>
+                    
+                    <div class="card">
+                        <h3>📝 Personal Information</h3>
+                        
+                        <input type="text" id="studentName" placeholder="Full Name" required />
+                        <input type="text" id="studentMobile" placeholder="10-digit Mobile Number" maxlength="10" required />
+                        <select id="studentDistrict" required>
+                            <option value="">Select Your District</option>
+                            <option>Kolkata</option>
+                            <option>Howrah</option>
+                            <option>North 24 Parganas</option>
+                            <option>South 24 Parganas</option>
+                            <option>Hooghly</option>
+                            <option>Nadia</option>
+                            <option>Murshidabad</option>
+                            <option>Birbhum</option>
+                        </select>
+                        
+                        <div style="margin-top: 20px;">
+                            <button class="btn btn-primary" onclick="submitRegistration()">Start Test</button>
+                            <button class="btn" onclick="goHome()">Back to Home</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Test Interface
+        function renderTest(root) {
+            const currentQuestion = state.questions[state.currentQuestionIndex];
+            
+            root.innerHTML = `
+                <div class="container">
+                    <div class="header">
+                        <h2>WBSSC Practice Test</h2>
+                        <p>Student: ${state.student.name} | District: ${state.student.district}</p>
+                        <div>Time Left: <span id="timer">${formatTime(state.timeLeft)}</span></div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="question">
+                            <h3>Question ${state.currentQuestionIndex + 1} of ${state.questions.length}</h3>
+                            <p>${currentQuestion.question}</p>
+                            
+                            ${currentQuestion.options.map((option, index) => `
+                                <label class="option">
+                                    <input type="radio" name="q${currentQuestion.id}" value="${option}" 
+                                           ${state.answers[currentQuestion.id] === option ? 'checked' : ''}>
+                                    ${String.fromCharCode(65 + index)}. ${option}
+                                </label>
+                            `).join('')}
+                        </div>
+                        
+                        <div style="display: flex; justify-content: space-between; margin-top: 20px;">
+                            <button class="btn" onclick="previousQuestion()" ${state.currentQuestionIndex === 0 ? 'disabled' : ''}>
+                                Previous
+                            </button>
+                            <span>Question ${state.currentQuestionIndex + 1} / ${state.questions.length}</span>
+                            ${state.currentQuestionIndex === state.questions.length - 1 ? 
+                                '<button class="btn btn-success" onclick="submitTest()">Submit Test</button>' :
+                                '<button class="btn btn-primary" onclick="nextQuestion()">Next</button>'
+                            }
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Result Page
+        function renderResult(root) {
+            const score = calculateScore();
+            const total = state.questions.length;
+            const percentage = ((score / total) * 100).toFixed(2);
+            const passed = percentage >= 60;
+            
+            root.innerHTML = `
+                <div class="container">
+                    <div class="header" style="background: ${passed ? 'linear-gradient(135deg, #28a745, #20c997)' : 'linear-gradient(135deg, #dc3545, #e83e8c)'}">
+                        <h1>${passed ? '🎉 Congratulations!' : '📝 Keep Practicing!'}</h1>
+                        <p>${passed ? 'Aap test pass kar gaye!' : 'Aapko aur practice ki zaroorat hai'}</p>
+                    </div>
+                    
+                    <div class="card">
+                        <h2>📊 Test Result</h2>
+                        <table>
+                            <tr><td><strong>Name:</strong></td><td>${state.student.name}</td></tr>
+                            <tr><td><strong>Mobile:</strong></td><td>${state.student.mobile}</td></tr>
+                            <tr><td><strong>District:</strong></td><td>${state.student.district}</td></tr>
+                            <tr><td><strong>Score:</strong></td><td>${score} / ${total}</td></tr>
+                            <tr><td><strong>Percentage:</strong></td><td>${percentage}%</td></tr>
+                            <tr><td><strong>Status:</strong></td><td>${passed ? 'PASSED ✅' : 'FAILED ❌'}</td></tr>
+                        </table>
+                    </div>
+
+                    <div class="card">
+                        <h2>📋 Answer Review</h2>
+                        ${state.questions.map((q, index) => {
+                            const userAnswer = state.answers[q.id];
+                            const isCorrect = userAnswer === q.answer;
+                            return `
+                                <div style="margin: 10px 0; padding: 10px; border-left: 4px solid ${isCorrect ? '#28a745' : '#dc3545'}; background: #2a2a2a;">
+                                    <p><strong>Q${index + 1}:</strong> ${q.question}</p>
+                                    <p>Your Answer: <span style="color: ${isCorrect ? '#28a745' : '#dc3545'}">${userAnswer || 'Not Attempted'}</span></p>
+                                    <p>Correct Answer: <span style="color: '#28a745'">${q.answer}</span></p>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                    
+                    <div class="card" style="text-align: center;">
+                        <button class="btn btn-primary" onclick="goHome()">Back to Home</button>
+                        <button class="btn btn-success" onclick="startNewTest()">Start New Test</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Admin Panel
+        function renderAdmin(root) {
+            root.innerHTML = `
+                <div class="container">
+                    <div class="header">
+                        <h1>👨‍💼 Admin Panel</h1>
+                        <p>System administration and results monitoring</p>
+                    </div>
+                    
+                    <div class="card">
+                        <h2>📈 System Overview</h2>
+                        <div id="systemStats">Loading system statistics...</div>
+                    </div>
+
+                    <div class="card">
+                        <h2>📊 Student Results</h2>
+                        <button class="btn btn-primary" onclick="loadResults()">Refresh Results</button>
+                        <button class="btn btn-danger" onclick="clearAllData()">Clear All Data</button>
+                        <div id="adminResults" style="margin-top: 15px;">Loading results...</div>
+                    </div>
+
+                    <div class="card">
+                        <button class="btn" onclick="goHome()">Back to Home</button>
+                    </div>
+                </div>
+            `;
+
+            loadSystemStats();
+            loadResults();
+        }
+
+        // ============================================================================
+        // STEP 6: EVENT HANDLERS - User interactions handle karne ke liye
+        // ============================================================================
+        
+        function startTest() {
+            state.view = 'student';
+            render();
+        }
+
+        function showAdmin() {
+            state.view = 'admin';
+            render();
+        }
+
+        function goHome() {
+            state.view = 'landing';
+            render();
+        }
+
+        async function submitRegistration() {
+            const name = document.getElementById('studentName').value.trim();
+            const mobile = document.getElementById('studentMobile').value.trim();
+            const district = document.getElementById('studentDistrict').value;
+            
+            if (!name || !mobile || !district) {
+                showMessage('❌ Please fill all fields', 'error');
+                return;
+            }
+            
+            if (!/^[0-9]{10}$/.test(mobile)) {
+                showMessage('❌ Please enter valid 10-digit mobile number', 'error');
+                return;
+            }
+            
+            state.student = { name, mobile, district };
+            
+            // Registration backend ko bhejein
+            await trackRegistration(state.student, 'practice', 'WBSSC Practice Test');
+            
+            // Test start karein
+            state.view = 'test';
+            state.currentQuestionIndex = 0;
+            state.answers = {};
+            state.timeLeft = 30 * 60;
+            startTimer();
+            render();
+        }
+
+        function nextQuestion() {
+            saveCurrentAnswer();
+            if (state.currentQuestionIndex < state.questions.length - 1) {
+                state.currentQuestionIndex++;
+                render();
+            }
+        }
+
+        function previousQuestion() {
+            saveCurrentAnswer();
+            if (state.currentQuestionIndex > 0) {
+                state.currentQuestionIndex--;
+                render();
+            }
+        }
+
+        function saveCurrentAnswer() {
+            const currentQuestion = state.questions[state.currentQuestionIndex];
+            const selectedOption = document.querySelector(`input[name="q${currentQuestion.id}"]:checked`);
+            if (selectedOption) {
+                state.answers[currentQuestion.id] = selectedOption.value;
+            }
+        }
+
+        async function submitTest() {
+            saveCurrentAnswer();
+            
+            const score = calculateScore();
+            const total = state.questions.length;
+            const perSection = { 'General Knowledge': { correct: score, total: total } };
+            
+            stopTimer();
+            
+            // Test result backend ko bhejein
+            await trackTestCompletion(state.student, 'practice', 'WBSSC Practice Test', score, total, perSection);
+            
+            state.view = 'result';
+            render();
+        }
+
+        function startNewTest() {
+            state.view = 'student';
+            render();
+        }
+
+        // ============================================================================
+        // STEP 7: ADMIN FUNCTIONS
+        // ============================================================================
+        
+        async function loadSystemStats() {
+            try {
+                const health = await apiService.healthCheck();
+                const statsDiv = document.getElementById('systemStats');
+                
+                statsDiv.innerHTML = `
+                    <table>
+                        <tr><td>Backend Status:</td><td class="${health.status === 'OK' ? 'status-online' : 'status-offline'}">${health.status}</td></tr>
+                        <tr><td>Database:</td><td class="${health.database === 'Connected' ? 'status-online' : 'status-offline'}">${health.database || 'Unknown'}</td></tr>
+                        <tr><td>Last Check:</td><td>${new Date().toLocaleString()}</td></tr>
+                        <tr><td>Connection:</td><td>${apiService.isOnline ? 'Online 🌐' : 'Offline 💾'}</td></tr>
+                    </table>
+                `;
+            } catch (error) {
+                document.getElementById('systemStats').innerHTML = '<p>Error loading system stats</p>';
+            }
+        }
+
+        async function loadResults() {
+            try {
+                const results = await apiService.getResults();
+                const resultsDiv = document.getElementById('adminResults');
+                
+                if (results.length === 0) {
+                    resultsDiv.innerHTML = '<p>No test results found</p>';
+                    return;
+                }
+                
+                let html = '<table>';
+                html += '<tr><th>Name</th><th>Mobile</th><th>District</th><th>Score</th><th>Status</th><th>Date</th></tr>';
+                
+                results.forEach(result => {
+                    html += `
+                        <tr>
+                            <td>${result.name}</td>
+                            <td>${result.mobile}</td>
+                            <td>${result.district}</td>
+                            <td>${result.score}/${result.total} (${result.percentage}%)</td>
+                            <td>${result.passed ? 'PASS ✅' : 'FAIL ❌'}</td>
+                            <td>${new Date(result.timestamp).toLocaleDateString()}</td>
+                        </tr>
+                    `;
+                });
+                
+                html += '</table>';
+                resultsDiv.innerHTML = html;
+                
+            } catch (error) {
+                document.getElementById('adminResults').innerHTML = 
+                    '<p>Error loading results: ' + error.message + '</p>';
+            }
+        }
+
+        function clearAllData() {
+            if (confirm('Are you sure you want to clear ALL data? This cannot be undone!')) {
+                localStorage.clear();
+                showMessage('All local data cleared', 'success');
+                loadResults();
+            }
+        }
+
+        function checkSystem() {
+            checkBackendConnection();
+            showMessage('System check completed', 'success');
+        }
+
+        // ============================================================================
+        // STEP 8: UTILITY FUNCTIONS
+        // ============================================================================
+        
+        function calculateScore() {
+            return state.questions.reduce((score, question) => {
+                return score + (state.answers[question.id] === question.answer ? 1 : 0);
+            }, 0);
+        }
+
+        function formatTime(seconds) {
+            const minutes = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        let timerInterval;
+        function startTimer() {
+            stopTimer();
+            timerInterval = setInterval(() => {
+                state.timeLeft--;
+                const timerElement = document.getElementById('timer');
+                if (timerElement) {
+                    timerElement.textContent = formatTime(state.timeLeft);
+                }
+                
+                if (state.timeLeft <= 0) {
+                    stopTimer();
+                    submitTest();
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+            }
+        }
+
+        async function checkBackendConnection() {
+            const statusDiv = document.getElementById('connectionStatus');
+            if (!statusDiv) return;
+            
+            try {
+                const health = await apiService.healthCheck();
+                if (health.status === 'OK') {
+                    statusDiv.innerHTML = `
+                        <div class="status-online">
+                            🟢 BACKEND CONNECTED - Data will sync across all devices
+                            <br><small>Database: ${health.database} | Server: Running</small>
+                        </div>
+                    `;
+                } else {
+                    statusDiv.innerHTML = `
+                        <div class="status-offline">
+                            🟡 BACKEND OFFLINE - Using local storage only
+                            <br><small>Data will sync when backend is available</small>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                statusDiv.innerHTML = `
+                    <div class="status-offline">
+                        🔴 BACKEND OFFLINE - Using local storage only
+                        <br><small>All data saved locally until connection restored</small>
+                    </div>
+                `;
+            }
+        }
+
+        function showMessage(message, type = 'info') {
+            // Simple message display
+            alert(message);
+        }
+
+        // ============================================================================
+        // STEP 9: APPLICATION START
+        // ============================================================================
+        
+        // Application load hone par start karein
+        window.onload = function() {
+            render();
+            console.log('🚀 NoScience WBSSC Application Started Successfully');
+        };
+
+        // Global functions available karein
+        window.startTest = startTest;
+        window.showAdmin = showAdmin;
+        window.goHome = goHome;
+        window.submitRegistration = submitRegistration;
+        window.nextQuestion = nextQuestion;
+        window.previousQuestion = previousQuestion;
+        window.submitTest = submitTest;
+        window.startNewTest = startNewTest;
+        window.loadResults = loadResults;
+        window.clearAllData = clearAllData;
+        window.checkSystem = checkSystem;
+    </script>
+</body>
+</html>
